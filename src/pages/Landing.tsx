@@ -1,3 +1,4 @@
+import { asset } from '../lib/assets'
 import { Link } from 'react-router-dom'
 
 const features = [
@@ -11,8 +12,8 @@ export default function Landing() {
   return (
     <div className="max-w-3xl mx-auto px-5 py-10">
       <header className="text-center">
-        <img src="/logo.svg" alt="شعار أثر" className="w-40 mx-auto dark:hidden" />
-        <img src="/logo-dark.svg" alt="شعار أثر" className="w-40 mx-auto hidden dark:block" />
+        <img src={asset('logo.svg')} alt="شعار أثر" className="w-40 mx-auto dark:hidden" />
+        <img src={asset('logo-dark.svg')} alt="شعار أثر" className="w-40 mx-auto hidden dark:block" />
         <h1 className="text-3xl md:text-4xl font-bold mt-4">كل خطوة تترك أثرًا</h1>
         <p className="muted mt-3 leading-8">رحلتك نحو حياة أقرب إلى الله، تبدأ بخطوة صغيرة وتستمر بأثر كبير.</p>
         <div className="flex gap-3 justify-center mt-6">

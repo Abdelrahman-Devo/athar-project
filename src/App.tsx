@@ -1,3 +1,4 @@
+import { asset } from './lib/assets'
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { useAuth } from './lib/auth'
 import { isConfigured } from './lib/supabase'
@@ -14,7 +15,7 @@ import Seasons from './pages/Seasons'
 import Admin from './pages/admin/Admin'
 
 function Splash() {
-  return <div className="min-h-screen grid place-items-center"><img src="/logo.svg" alt="" className="w-24 opacity-70" /></div>
+  return <div className="min-h-screen grid place-items-center"><img src={asset('logo.svg')} alt="" className="w-24 opacity-70" /></div>
 }
 
 function Private() {

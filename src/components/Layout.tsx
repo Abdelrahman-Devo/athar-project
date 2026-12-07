@@ -1,3 +1,4 @@
+import { asset } from '../lib/assets'
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
@@ -20,8 +21,8 @@ export default function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen md:flex">
       <aside className="hidden md:flex md:w-56 flex-col gap-1 p-4 border-l" style={{ borderColor: 'var(--line)' }}>
-        <img src="/logo.svg" alt="أثر" className="w-20 mx-auto mb-4 dark:hidden" />
-        <img src="/logo-dark.svg" alt="أثر" className="w-20 mx-auto mb-4 hidden dark:block" />
+        <img src={asset('logo.svg')} alt="أثر" className="w-20 mx-auto mb-4 dark:hidden" />
+        <img src={asset('logo-dark.svg')} alt="أثر" className="w-20 mx-auto mb-4 hidden dark:block" />
         {all.map(i => <NavLink key={i.to} to={i.to} end={i.end} className={link}>{i.label}</NavLink>)}
       </aside>
       <main className="flex-1 max-w-2xl w-full mx-auto p-4 pb-28 md:pb-8">{children}</main>

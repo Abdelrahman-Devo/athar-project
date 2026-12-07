@@ -1,3 +1,4 @@
+import { asset } from '../lib/assets'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -7,7 +8,7 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="min-h-screen grid place-items-center p-5">
       <div className="w-full max-w-sm">
-        <Link to="/"><img src="/logo.svg" alt="أثر" className="w-24 mx-auto mb-4 dark:hidden" /><img src="/logo-dark.svg" alt="أثر" className="w-24 mx-auto mb-4 hidden dark:block" /></Link>
+        <Link to="/"><img src={asset('logo.svg')} alt="أثر" className="w-24 mx-auto mb-4 dark:hidden" /><img src={asset('logo-dark.svg')} alt="أثر" className="w-24 mx-auto mb-4 hidden dark:block" /></Link>
         <h1 className="text-xl font-bold text-center mb-4">{title}</h1>
         <div className="card">{children}</div>
       </div>
@@ -58,7 +59,7 @@ export function Register() {
     if (password.length < 8) throw new Error('كلمة المرور يجب ألا تقل عن 8 أحرف')
     const { data, error } = await supabase.auth.signUp({
       email: String(f.get('email')), password,
-      options: { data: { display_name: String(f.get('name')) }, emailRedirectTo: window.location.origin + '/login' }
+      options: { data: { display_name: String(f.get('name')) }, emailRedirectTo: window.location.origin + import.meta.env.BASE_URL + 'login' }
     })
     if (error) throw new Error(error.message)
     if (data.session) { nav('/app'); return }
@@ -80,7 +81,7 @@ export function Register() {
 
 export function Forgot() {
   const { busy, msg, submit } = useForm(async f => {
-    const { error } = await supabase.auth.resetPasswordForEmail(String(f.get('email')), { redirectTo: window.location.origin + '/reset-password' })
+    const { error } = await supabase.auth.resetPasswordForEmail(String(f.get('email')), { redirectTo: window.location.origin + import.meta.env.BASE_URL + 'reset-password' })
     if (error) throw new Error(error.message)
     return 'إذا كان البريد مسجلًا، سيصلك رابط الاستعادة.'
   })
