@@ -24,3 +24,8 @@ where id = (select id from auth.users where email = 'YOUR-EMAIL@example.com');
 
 ## التثبيت على Android
 افتح الرابط في Chrome ← القائمة ⋮ ← «تثبيت التطبيق» / «Add to Home screen».
+
+## استكشاف الأخطاء
+- **تظهر صفحة «إعداد Supabase مطلوب»:** المتغيران `VITE_SUPABASE_URL` و `VITE_SUPABASE_ANON_KEY` غير مضافين في منصة النشر. أضفهما ثم أعد النشر (Redeploy)، فهما يُدمجان وقت البناء.
+- **404 عند فتح /login مباشرة:** تأكد من وجود إعادة توجيه SPA (الملفات `vercel.json` و `public/_redirects` مضافة).
+- **التسجيل لا يعمل:** تأكد من تنفيذ `supabase/schema.sql` ومن إضافة رابط موقعك في Authentication → URL Configuration.
