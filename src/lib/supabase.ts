@@ -3,10 +3,11 @@ import { createClient } from '@supabase/supabase-js'
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
-export const isConfigured = Boolean(url && anon)
+const validUrl = (u?: string) => { try { return !!u && new URL(u).protocol.startsWith('http') } catch { return false } }
+export const isConfigured = validUrl(url) && Boolean(anon?.trim())
 
 // Only the public anon key is ever used in the browser. Security comes from RLS in schema.sql.
-export const supabase = createClient(url ?? 'http://localhost', anon ?? 'missing', {
+export const supabase = createClient(isConfigured ? url! : 'http://localhost', isConfigured ? anon! : 'missing', {
   auth: { persistSession: true, autoRefreshToken: true }
 })
 
