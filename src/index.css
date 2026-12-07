@@ -1,0 +1,20 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { --bg:#F7F3E8; --card:#FFFFFF; --fg:#2B2F2D; --muted:#6B726E; --line:#E6E0CF; --brand:#1F4D3A; --brand-2:#4F8A68; --gold:#C9A24B; }
+:root[data-theme='dark'] { --bg:#14261E; --card:#1B3329; --fg:#F1EEE3; --muted:#A9B8AF; --line:#2A4A3B; --brand:#6FB48F; --brand-2:#4F8A68; --gold:#D9B965; }
+
+html, body { background: var(--bg); color: var(--fg); font-family: 'IBM Plex Sans Arabic', Tajawal, system-ui, sans-serif; }
+body { padding-bottom: env(safe-area-inset-bottom); }
+
+@layer components {
+  .card { @apply rounded-2xl p-4 border; background: var(--card); border-color: var(--line); }
+  .btn { @apply inline-flex items-center justify-center rounded-xl px-5 py-3 font-semibold transition active:scale-[.98] disabled:opacity-50; background: var(--brand); color: #fff; }
+  :root[data-theme='dark'] .btn { color: #0f1f18; }
+  .btn-ghost { @apply inline-flex items-center justify-center rounded-xl px-5 py-3 font-semibold border; border-color: var(--line); color: var(--fg); background: transparent; }
+  .input { @apply w-full rounded-xl px-4 py-3 border outline-none; background: var(--card); border-color: var(--line); color: var(--fg); }
+  .input:focus { border-color: var(--brand-2); }
+  .muted { color: var(--muted); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
