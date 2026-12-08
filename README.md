@@ -10,7 +10,8 @@
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm run build      # فحص الأنواع + البناء
+npm run typecheck  # فحص الأنواع
+npm run build      # البناء
 ```
 
 ## تفعيل Supabase
