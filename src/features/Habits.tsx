@@ -1,0 +1,74 @@
+import { useState } from 'react'
+import { useData, useQuery } from '../data/DataContext'
+import { DAY_NAMES } from '../core/dates'
+import { Chips, Empty, Field, Icon, Sheet } from '../ui/kit'
+import type { Habit, HabitInput } from '../data/types'
+
+const ALL = [0, 1, 2, 3, 4, 5, 6]
+const blank = (): HabitInput => ({ title: '', days: ALL, timesPerDay: 1, active: true, goalId: null })
+const schedule = (h: Habit) => (h.days.length === 7 ? 'كل يوم' : h.days.map(d => DAY_NAMES[d]).join('، ')) + (h.timesPerDay > 1 ? ` · ${h.timesPerDay} مرات` : '')
+
+export default function Habits() {
+  const { store, bump } = useData()
+  const habits = useQuery(s => s.listHabits())
+  const goals = useQuery(s => s.listGoals())
+  const [edit, setEdit] = useState<HabitInput | null>(null)
+  const goalName = (id: string | null) => goals.data?.find(g => g.id === id)?.title
+
+  return (
+    <>
+      <header className="page-head"><h1>العادات</h1>
+        <button className="btn primary" onClick={() => setEdit(blank())}><Icon name="plus" size={18} /> عادة</button></header>
+      <p className="sub">اختر ما يناسبك فقط، فليست كل العادات يومية.</p>
+      {habits.error && <p className="msg-err" role="alert">{habits.error}</p>}
+      {!habits.loading && !habits.data?.length ? <Empty title="لا توجد عادات بعد">ابدأ بعادة واحدة صغيرة تستطيع الالتزام بها.</Empty> : (
+        <ul className="cards">
+          {habits.data?.map(h => (
+            <li key={h.id}><button className={`row tap ${h.active ? '' : 'off'}`} onClick={() => setEdit(h)}>
+              <div className="grow"><b>{h.title}</b><small>{schedule(h)}</small></div>
+              {goalName(h.goalId) && <span className="tag">{goalName(h.goalId)}</span>}
+              {!h.active && <span className="tag mute">متوقفة</span>}
+            </button></li>
+          ))}
+        </ul>
+      )}
+      {edit && <HabitSheet habit={edit} goals={goals.data ?? []} onClose={() => setEdit(null)}
+        onSave={async h => { await store.saveHabit(h); bump(); setEdit(null) }}
+        onDelete={edit.id ? async () => { await store.deleteHabit(edit.id!); bump(); setEdit(null) } : undefined} />}
+    </>
+  )
+}
+
+function HabitSheet({ habit, goals, onClose, onSave, onDelete }: {
+  habit: HabitInput; goals: { id: string; title: string }[]; onClose: () => void
+  onSave: (h: HabitInput) => Promise<void>; onDelete?: () => Promise<void>
+}) {
+  const [h, setH] = useState<HabitInput>(habit)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const valid = h.title.trim().length > 0 && h.days.length > 0
+
+  async function run(fn: () => Promise<void>) { setBusy(true); setErr(''); try { await fn() } catch (e) { setErr(e instanceof Error ? e.message : 'تعذر الحفظ'); setBusy(false) } }
+  return (
+    <Sheet title={h.id ? 'تعديل العادة' : 'عادة جديدة'} onClose={onClose}>
+      <form className="stack" onSubmit={e => { e.preventDefault(); if (valid) void run(() => onSave({ ...h, title: h.title.trim() })) }}>
+        <Field label="اسم العادة"><input value={h.title} onChange={e => setH({ ...h, title: e.target.value })} maxLength={80} required /></Field>
+        <div className="field"><span>الأيام</span>
+          <Chips multi label="الأيام" options={ALL.map(d => ({ value: d, label: DAY_NAMES[d] }))} value={h.days}
+            onChange={d => setH({ ...h, days: h.days.includes(d) ? h.days.filter(x => x !== d) : [...h.days, d].sort() })} /></div>
+        <div className="field"><span>عدد المرات في اليوم</span>
+          <div className="stepper">
+            <button type="button" className="icon-btn" onClick={() => setH({ ...h, timesPerDay: Math.max(1, h.timesPerDay - 1) })} aria-label="أقل"><Icon name="minus" /></button>
+            <b>{h.timesPerDay}</b>
+            <button type="button" className="icon-btn" onClick={() => setH({ ...h, timesPerDay: Math.min(20, h.timesPerDay + 1) })} aria-label="أكثر"><Icon name="plus" /></button>
+          </div></div>
+        {goals.length > 0 && <Field label="مرتبطة بهدف">
+          <select value={h.goalId ?? ''} onChange={e => setH({ ...h, goalId: e.target.value || null })}><option value="">بدون</option>{goals.map(g => <option key={g.id} value={g.id}>{g.title}</option>)}</select></Field>}
+        {h.id && <label className="switch"><input type="checkbox" checked={h.active} onChange={e => setH({ ...h, active: e.target.checked })} /><span>العادة مفعّلة</span></label>}
+        {err && <p className="msg-err" role="alert">{err}</p>}
+        <button className="btn primary block" disabled={!valid || busy}>حفظ</button>
+        {onDelete && <button type="button" className="btn danger block" disabled={busy} onClick={() => { if (confirm('حذف العادة وكل سجلها؟')) void run(onDelete) }}>حذف العادة</button>}
+      </form>
+    </Sheet>
+  )
+}
