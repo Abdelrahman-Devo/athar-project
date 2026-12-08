@@ -41,14 +41,44 @@ const IC = {
 const svgI = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
-// بصمة من 11 خطًّا، تضيء من المركز للخارج كلما أنجزت أكثر
-function fingerprint(pct) {
-  const N = 11, lit = Math.round(pct / 100 * N);
+// بصمة زخرفية تُستخدم خلفية للبطاقة الرئيسية
+function printBg() {
   let r = '';
-  for (let i = 0; i < N; i++) {
-    r += `<ellipse class="ridge ${i < lit ? 'lit' : ''}" cx="60" cy="78" rx="${7 + i * 5.1}" ry="${9 + i * 6.3}" pathLength="100" stroke-dasharray="${86 - (i % 3) * 6} 14" stroke-dashoffset="${(i * 23) % 100}"/>`;
+  for (let i = 0; i < 11; i++) r += `<ellipse class="ridge" cx="60" cy="78" rx="${7 + i * 5.1}" ry="${9 + i * 6.3}" pathLength="100" stroke-dasharray="${86 - (i % 3) * 6} 14" stroke-dashoffset="${(i * 23) % 100}"/>`;
+  return `<div class="print" aria-hidden="true"><svg viewBox="0 0 120 156">${r}</svg></div>`;
+}
+function ring(pct) {
+  const off = 314.16 * (1 - pct / 100);
+  return `<div class="ring" role="img" aria-label="تقدم اليوم ${pct}%"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" cx="60" cy="60" r="50" style="stroke-dashoffset:${off}"/></svg><b>${pct}<small>%</small></b></div>`;
+}
+const SHORT = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+function weekStrip() {
+  let h = '';
+  for (let i = 6; i >= 0; i--) {
+    const d = daysAgo(i), k = iso(d);
+    const any = S.habits.some(x => count(x.id, k) > 0);
+    h += `<div><i class="${any ? 'f' : ''} ${i === 0 ? 'now' : ''}">${any ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : ''}</i>${SHORT[d.getDay()]}</div>`;
   }
-  return `<svg viewBox="0 0 120 156" role="img" aria-label="تقدم اليوم ${pct}%">${r}</svg>`;
+  return `<div class="days" aria-label="نشاط آخر سبعة أيام">${h}</div>`;
+}
+const MSG = {
+  none: ['يوم جديد، أثر جديد.', 'ابدأ بخطوة صغيرة، هي كل ما تحتاجه الآن.', 'أول خطوة هي الأصعب، وأنت قادر عليها.'],
+  part: ['كمّل، باقي القليل.', 'بدأت، وهذا أهم ما في الأمر.', 'كل خطوة تسجّلها لها أثر.'],
+  all: ['أتممت يومك. تقبّل الله منك.', 'يوم موفّق، أثرك يكبر يومًا بعد يوم.']
+};
+const pick = a => a[new Date().getDate() % a.length];
+let popId = null, celebrate = false;
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = document.createElement('div'); box.className = 'confetti'; box.setAttribute('aria-hidden', 'true');
+  const colors = ['#F2B544', '#12926A', '#3CCB97', '#D9F3E7', '#0B3D2E'];
+  for (let i = 0; i < 28; i++) {
+    const p = document.createElement('i');
+    p.style.cssText = `left:${Math.random() * 100}%;background:${colors[i % colors.length]};animation-delay:${Math.random() * .5}s;transform:rotate(${Math.random() * 360}deg)`;
+    box.appendChild(p);
+  }
+  document.body.appendChild(box); setTimeout(() => box.remove(), 2800);
+  try { navigator.vibrate && navigator.vibrate(30); } catch (e) { /* ignore */ }
 }
 
 const views = {
@@ -60,17 +90,17 @@ const views = {
     const anyRecent = [0, 1, 2].some(i => S.habits.some(h => count(h.id, iso(daysAgo(i))) > 0));
     const gentle = S.habits.length && !anyRecent
       ? `<div class="note">تقدر تبدأ من جديد، وخطوة صغيرة النهارده أفضل من انتظار الوقت المثالي.</div>` : '';
-    const line = !due.length ? 'ابدأ بعادة صغيرة تناسبك.'
-      : done === due.length ? 'أتممت عادات اليوم. تقبّل الله منك.'
-      : `أنجزت ${done} من ${due.length} عادات اليوم.`;
-    return `<section class="hero"><div><div class="date">${esc(hijri())}<br>${esc(greg())}</div>
-        <h1>أهلًا${S.name ? ' ' + esc(S.name) : ''}</h1><p>${line}</p></div>${fingerprint(pct)}</section>
+    const msg = !due.length ? 'ابدأ بعادة صغيرة تناسبك.' : pick(done === due.length ? MSG.all : done ? MSG.part : MSG.none);
+    const sub = due.length ? `${done} من ${due.length} عادات اليوم` : '';
+    return `<section class="hero">${printBg()}<div><div class="date">${esc(hijri())}<br>${esc(greg())}</div>
+        <h1>أهلًا${S.name ? ' ' + esc(S.name) : ''}</h1><p>${msg}</p><p class="small" style="opacity:.75">${sub}</p></div>${ring(pct)}</section>
       ${gentle}
+      <h2>أسبوعك</h2>${weekStrip()}
       <h2>عادات اليوم</h2>
       ${due.length ? `<div class="list">${due.map(h => { const c = count(h.id, t), full = c >= h.times; return `<div class="item ${full ? 'done' : ''}">
-          <button class="check ${full ? 'on' : ''}" data-a="log" data-id="${h.id}" ${full ? 'disabled' : ''} aria-label="${full ? 'تم' : 'سجّل'} ${esc(h.title)}">${full ? CHECK : (h.times > 1 ? `${c}/${h.times}` : '')}</button>
+          <button class="check ${full ? 'on' : ''} ${h.id === popId ? 'pop' : ''}" data-a="log" data-id="${h.id}" ${full ? 'disabled' : ''} aria-label="${full ? 'تم' : 'سجّل'} ${esc(h.title)}">${full ? CHECK : (h.times > 1 ? `${c}/${h.times}` : '')}</button>
           <div class="txt"><div class="t">${esc(h.title)}</div>${h.times > 1 ? `<div class="muted small">${c} من ${h.times}</div>` : ''}</div></div>`; }).join('')}</div>`
-        : `<div class="list"><div class="empty">لا توجد عادات لهذا اليوم.<br><a href="#/habits">أضف أول عادة</a></div></div>`}
+        : `<div class="empty">لا توجد عادات لهذا اليوم.<br><a href="#/habits">أضف أول عادة</a></div>`}
       <h2>سجل الأثر</h2>
       <a class="ghost" href="#/journal" style="display:block">دوّن إنجازًا أو تأملًا</a>`;
   },
@@ -99,7 +129,7 @@ const views = {
         <label class="f">المدة المستهدفة بالأيام (اختياري)<input name="target" type="number" min="1"></label>
         <button class="btn">حفظ الهدف</button></form></details>
       ${S.goals.length ? `<div class="list">${S.goals.map(g => `<div class="goal">
-        <div class="item" style="padding:0"><div class="txt"><div class="t">${esc(g.title)}</div>
+        <div class="row2"><div class="txt"><div class="t">${esc(g.title)}</div>
           <div class="muted small">${g.status === 'active' ? 'نشط' : g.status === 'paused' ? 'متوقف' : 'مكتمل'} · بدأ ${esc(g.start)}${g.target ? ' · ' + g.target + ' يومًا' : ''}</div></div>
           <b class="tag">${g.progress}%</b></div>
         ${g.desc ? `<p class="muted small" style="margin:.4em 0">${esc(g.desc)}</p>` : ''}
@@ -137,7 +167,7 @@ const views = {
         due++; const c = count(h.id, iso(d)); if (c >= h.times) ok++;
         return `<span class="dot ${c >= h.times ? 'f' : c > 0 ? 'p' : ''}"></span>`;
       });
-      return `<div class="week"><div><div class="t" style="font-weight:600">${esc(h.title)}</div><div class="muted small">${ok} من ${due}</div></div>${dots.join('')}</div>`;
+      return `<div class="week wk"><div><div class="t" style="font-weight:600">${esc(h.title)}</div><div class="muted small">${ok} من ${due}</div></div>${dots.join('')}</div>`;
     }).join('');
     const th = document.documentElement.dataset.theme;
     return `<h1>أثري</h1>
@@ -179,7 +209,7 @@ function rerender() {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a, id = b.dataset.id;
-  if (a === 'log') { const t = today(), h = S.habits.find(x => x.id === id); S.logs[t] = S.logs[t] || {}; S.logs[t][id] = Math.min(count(id, t) + 1, h.times); }
+  if (a === 'log') { const t = today(), h = S.habits.find(x => x.id === id); S.logs[t] = S.logs[t] || {}; const was = S.habits.filter(x => dueOn(x, new Date())).every(x => count(x.id, t) >= x.times); S.logs[t][id] = Math.min(count(id, t) + 1, h.times); popId = count(id, t) >= h.times ? id : null; const due = S.habits.filter(x => dueOn(x, new Date())); celebrate = !was && due.every(x => count(x.id, t) >= x.times); }
   else if (a === 'day') { b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); return; }
   else if (a === 'toggleHabit') { const h = S.habits.find(x => x.id === id); h.active = !h.active; }
   else if (a === 'delHabit') { if (!confirm('حذف العادة وسجلها؟')) return; S.habits = S.habits.filter(x => x.id !== id); Object.values(S.logs).forEach(l => delete l[id]); }
@@ -195,6 +225,7 @@ document.addEventListener('click', e => {
   }
   else if (a === 'wipe') { if (!confirm('سيتم مسح كل بياناتك نهائيًا. متأكد؟')) return; S = blank(); }
   save(); rerender();
+  popId = null; if (celebrate) { celebrate = false; confetti(); }
 });
 
 document.addEventListener('input', e => {
