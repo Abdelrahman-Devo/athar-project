@@ -31,80 +31,101 @@ function applyTheme() {
 }
 
 // ───────── Views ─────────
+const IC = {
+  today: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',
+  habits: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+  journey: '<path d="M5 21V4"/><path d="M5 5h12l-2.5 4 2.5 4H5"/>',
+  journal: '<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M9 8.5h6"/>',
+  me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'
+};
+const svgI = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
+const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+// بصمة من 11 خطًّا، تضيء من المركز للخارج كلما أنجزت أكثر
+function fingerprint(pct) {
+  const N = 11, lit = Math.round(pct / 100 * N);
+  let r = '';
+  for (let i = 0; i < N; i++) {
+    r += `<ellipse class="ridge ${i < lit ? 'lit' : ''}" cx="60" cy="78" rx="${7 + i * 5.1}" ry="${9 + i * 6.3}" pathLength="100" stroke-dasharray="${86 - (i % 3) * 6} 14" stroke-dashoffset="${(i * 23) % 100}"/>`;
+  }
+  return `<svg viewBox="0 0 120 156" role="img" aria-label="تقدم اليوم ${pct}%">${r}</svg>`;
+}
+
 const views = {
   today() {
     const d = new Date(), t = today();
     const due = S.habits.filter(h => dueOn(h, d));
     const done = due.filter(h => count(h.id, t) >= h.times).length;
     const pct = due.length ? Math.round(done / due.length * 100) : 0;
-    // رسالة هادئة إن لم يُسجَّل شيء منذ أيام — بلا لوم
     const anyRecent = [0, 1, 2].some(i => S.habits.some(h => count(h.id, iso(daysAgo(i))) > 0));
     const gentle = S.habits.length && !anyRecent
-      ? `<div class="card">تقدر تبدأ من جديد، وخطوة صغيرة النهارده أفضل من انتظار الوقت المثالي.</div>` : '';
-    return `<p class="muted small">${esc(hijri())} · ${esc(greg())}</p>
-      ${S.habits.length ? '' : `<div class="hero"><img src="logo.svg" alt="أثر"></div>`}
-      <h1>أهلًا${S.name ? ' ' + esc(S.name) : ''}</h1>
+      ? `<div class="note">تقدر تبدأ من جديد، وخطوة صغيرة النهارده أفضل من انتظار الوقت المثالي.</div>` : '';
+    const line = !due.length ? 'ابدأ بعادة صغيرة تناسبك.'
+      : done === due.length ? 'أتممت عادات اليوم. تقبّل الله منك.'
+      : `أنجزت ${done} من ${due.length} عادات اليوم.`;
+    return `<section class="hero"><div><div class="date">${esc(hijri())}<br>${esc(greg())}</div>
+        <h1>أهلًا${S.name ? ' ' + esc(S.name) : ''}</h1><p>${line}</p></div>${fingerprint(pct)}</section>
       ${gentle}
-      <div class="card"><div class="row small"><span>إنجاز اليوم</span><span>${done} من ${due.length}</span></div>
-        <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div></div>
       <h2>عادات اليوم</h2>
-      ${due.length ? due.map(h => { const c = count(h.id, t), full = c >= h.times; return `<div class="card row ${full ? 'done' : ''}">
-          <div><b>${esc(h.title)}</b><div class="muted small">${c} / ${h.times}</div></div>
-          <button class="${full ? 'ghost' : 'btn'}" data-a="log" data-id="${h.id}" ${full ? 'disabled' : ''}>${full ? 'تم ✓' : 'سجّل'}</button></div>`; }).join('')
-        : `<div class="card muted" style="text-align:center">لا توجد عادات لهذا اليوم. <a href="#/habits">أضف عادة صغيرة</a> تبدأ بها.</div>`}
-      <a class="ghost" href="#/journal" style="display:block;margin-top:12px">+ إضافة إنجاز في سجل الأثر</a>`;
+      ${due.length ? `<div class="list">${due.map(h => { const c = count(h.id, t), full = c >= h.times; return `<div class="item ${full ? 'done' : ''}">
+          <button class="check ${full ? 'on' : ''}" data-a="log" data-id="${h.id}" ${full ? 'disabled' : ''} aria-label="${full ? 'تم' : 'سجّل'} ${esc(h.title)}">${full ? CHECK : (h.times > 1 ? `${c}/${h.times}` : '')}</button>
+          <div class="txt"><div class="t">${esc(h.title)}</div>${h.times > 1 ? `<div class="muted small">${c} من ${h.times}</div>` : ''}</div></div>`; }).join('')}</div>`
+        : `<div class="list"><div class="empty">لا توجد عادات لهذا اليوم.<br><a href="#/habits">أضف أول عادة</a></div></div>`}
+      <h2>سجل الأثر</h2>
+      <a class="ghost" href="#/journal" style="display:block">دوّن إنجازًا أو تأملًا</a>`;
   },
 
   habits() {
-    return `<h1>العادات</h1><p class="muted small">اختر ما يناسبك فقط؛ ليست كل العادات يومية.</p>
-      <form class="card" data-f="habit">
-        <input name="title" required maxlength="80" placeholder="اسم العادة">
-        <div class="chips" id="dayChips">${DAYS.map((n, i) => `<button type="button" class="chip on" data-a="day" data-i="${i}" aria-pressed="true">${n}</button>`).join('')}</div>
-        <label class="muted small">عدد المرات في اليوم<input name="times" type="number" min="1" max="50" value="1"></label>
-        <button class="btn">إضافة العادة</button>
-      </form>
-      ${S.habits.map(h => `<div class="card row" style="opacity:${h.active ? 1 : .55}">
-        <div><b>${esc(h.title)}</b><div class="muted small">${h.days.length === 7 ? 'كل يوم' : h.days.map(i => DAYS[i]).join('، ')} · ${h.times}×</div></div>
-        <div><button class="ghost sm" data-a="toggleHabit" data-id="${h.id}">${h.active ? 'إيقاف' : 'تفعيل'}</button>
-        <button class="ghost sm" data-a="delHabit" data-id="${h.id}">حذف</button></div></div>`).join('')}`;
+    return `<h1>العادات</h1><p class="lead">اختر ما يناسبك فقط، فليست كل العادات يومية.</p>
+      <details class="add" ${S.habits.length ? '' : 'open'}><summary>إضافة عادة</summary>
+      <form class="box" data-f="habit">
+        <label class="f">اسم العادة<input name="title" required maxlength="80"></label>
+        <div class="f">الأيام<div class="chips" id="dayChips">${DAYS.map((n, i) => `<button type="button" class="chip on" data-a="day" data-i="${i}" aria-pressed="true">${n}</button>`).join('')}</div></div>
+        <label class="f">عدد المرات في اليوم<input name="times" type="number" min="1" max="50" value="1"></label>
+        <button class="btn">حفظ العادة</button></form></details>
+      ${S.habits.length ? `<div class="list">${S.habits.map(h => `<div class="item" style="opacity:${h.active ? 1 : .55}">
+        <div class="txt"><div class="t">${esc(h.title)}</div><div class="muted small">${h.days.length === 7 ? 'كل يوم' : h.days.map(i => DAYS[i]).join('، ')} · ${h.times} ${h.times === 1 ? 'مرة' : 'مرات'}</div></div>
+        <button class="txtbtn" data-a="toggleHabit" data-id="${h.id}">${h.active ? 'إيقاف' : 'تفعيل'}</button>
+        <button class="txtbtn bad" data-a="delHabit" data-id="${h.id}">حذف</button></div>`).join('')}</div>` : ''}`;
   },
 
   journey() {
-    return `<h1>رحلتي</h1>
-      <form class="card" data-f="goal">
-        <input name="title" id="goalTitle" required maxlength="80" placeholder="اسم الهدف">
+    return `<h1>رحلتي</h1><p class="lead">أهدافك الإيمانية، خطوة بعد خطوة.</p>
+      <details class="add" ${S.goals.length ? '' : 'open'}><summary>إضافة هدف</summary>
+      <form class="box" data-f="goal">
+        <label class="f">اسم الهدف<input name="title" id="goalTitle" required maxlength="80"></label>
         <div class="chips">${SUGGESTED.map(s => `<button type="button" class="chip" data-a="suggest" data-t="${esc(s)}">${esc(s)}</button>`).join('')}</div>
-        <textarea name="desc" rows="2" placeholder="وصف مختصر (اختياري)"></textarea>
-        <input name="target" type="number" min="1" placeholder="المدة المستهدفة بالأيام (اختياري)">
-        <button class="btn">إضافة الهدف</button>
-      </form>
-      ${S.goals.length ? '' : '<p class="muted" style="text-align:center">لم تضف أهدافًا بعد. ابدأ بهدف واحد صغير.</p>'}
-      ${S.goals.map(g => `<div class="card">
-        <div class="row"><b>${esc(g.title)}</b><span class="muted small">${g.status === 'active' ? 'نشط' : g.status === 'paused' ? 'متوقف' : 'مكتمل'}</span></div>
-        ${g.desc ? `<p class="muted small">${esc(g.desc)}</p>` : ''}
-        <div class="muted small">بدأ ${esc(g.start)}${g.target ? ' · المدة ' + g.target + ' يومًا' : ''}</div>
-        <label class="muted small">التقدم: ${g.progress}%<input type="range" min="0" max="100" step="5" value="${g.progress}" data-a="progress" data-id="${g.id}"></label>
-        <button class="ghost sm" data-a="pauseGoal" data-id="${g.id}">${g.status === 'paused' ? 'استئناف' : 'إيقاف'}</button>
-        <button class="ghost sm" data-a="doneGoal" data-id="${g.id}">تم</button>
-        <button class="ghost sm" data-a="delGoal" data-id="${g.id}">حذف</button></div>`).join('')}`;
+        <label class="f">وصف مختصر<textarea name="desc" rows="2"></textarea></label>
+        <label class="f">المدة المستهدفة بالأيام (اختياري)<input name="target" type="number" min="1"></label>
+        <button class="btn">حفظ الهدف</button></form></details>
+      ${S.goals.length ? `<div class="list">${S.goals.map(g => `<div class="goal">
+        <div class="item" style="padding:0"><div class="txt"><div class="t">${esc(g.title)}</div>
+          <div class="muted small">${g.status === 'active' ? 'نشط' : g.status === 'paused' ? 'متوقف' : 'مكتمل'} · بدأ ${esc(g.start)}${g.target ? ' · ' + g.target + ' يومًا' : ''}</div></div>
+          <b class="tag">${g.progress}%</b></div>
+        ${g.desc ? `<p class="muted small" style="margin:.4em 0">${esc(g.desc)}</p>` : ''}
+        <input type="range" min="0" max="100" step="5" value="${g.progress}" data-a="progress" data-id="${g.id}" aria-label="التقدم">
+        <div><button class="txtbtn" data-a="pauseGoal" data-id="${g.id}">${g.status === 'paused' ? 'استئناف' : 'إيقاف'}</button>
+        <button class="txtbtn" data-a="doneGoal" data-id="${g.id}">تم</button>
+        <button class="txtbtn bad" data-a="delGoal" data-id="${g.id}">حذف</button></div></div>`).join('')}</div>`
+        : '<div class="list"><div class="empty">لم تضف أهدافًا بعد. ابدأ بهدف واحد صغير.</div></div>'}`;
   },
 
   journal() {
     const q = (view.q || '').trim(), k = view.kind || '', from = view.from || '';
     const items = S.journal.filter(j => (!k || j.kind === k) && (!from || j.date >= from) && (!q || j.body.includes(q)))
       .sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
-    return `<h1>سجل الأثر</h1><p class="muted small">خاص بك وحدك، محفوظ على جهازك فقط.</p>
-      <form class="card" data-f="journal">
-        <select name="kind">${Object.entries(KINDS).map(([a, b]) => `<option value="${a}">${b}</option>`).join('')}</select>
-        <textarea name="body" required rows="3" placeholder="اكتب هنا..."></textarea>
-        <button class="btn">حفظ</button></form>
-      <div class="card"><input id="q" placeholder="بحث" value="${esc(q)}">
-        <select id="kindF"><option value="">كل الأنواع</option>${Object.entries(KINDS).map(([a, b]) => `<option value="${a}" ${k === a ? 'selected' : ''}>${b}</option>`).join('')}</select>
-        <input id="fromF" type="date" value="${esc(from)}" aria-label="من تاريخ"></div>
-      ${items.length ? '' : '<p class="muted" style="text-align:center">لا توجد سجلات.</p>'}
-      ${items.map(j => `<div class="card"><div class="row muted small"><span>${KINDS[j.kind] || ''} · ${esc(j.date)}</span>
-        <button class="ghost sm" data-a="delJ" data-id="${j.id}">حذف</button></div>
-        <p style="white-space:pre-wrap;margin:.5em 0 0">${esc(j.body)}</p></div>`).join('')}`;
+    return `<h1>سجل الأثر</h1><p class="lead">خاص بك وحدك، ومحفوظ على جهازك فقط.</p>
+      <details class="add" ${S.journal.length ? '' : 'open'}><summary>تدوينة جديدة</summary>
+      <form class="box" data-f="journal">
+        <select name="kind" aria-label="النوع">${Object.entries(KINDS).map(([a, b]) => `<option value="${a}">${b}</option>`).join('')}</select>
+        <textarea name="body" required rows="4" placeholder="اكتب هنا"></textarea>
+        <button class="btn">حفظ</button></form></details>
+      <div class="box" style="margin:12px 0"><input id="q" placeholder="بحث في السجل" value="${esc(q)}">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><select id="kindF" aria-label="النوع"><option value="">كل الأنواع</option>${Object.entries(KINDS).map(([a, b]) => `<option value="${a}" ${k === a ? 'selected' : ''}>${b}</option>`).join('')}</select>
+        <input id="fromF" type="date" value="${esc(from)}" aria-label="من تاريخ"></div></div>
+      ${items.length ? `<div class="list">${items.map(j => `<div class="entry"><div class="row" style="display:flex;justify-content:space-between"><span class="tag">${KINDS[j.kind] || ''}</span>
+        <span class="muted small">${esc(j.date)} <button class="txtbtn bad" data-a="delJ" data-id="${j.id}">حذف</button></span></div><p>${esc(j.body)}</p></div>`).join('')}</div>`
+        : '<div class="list"><div class="empty">لا توجد سجلات بعد.</div></div>'}`;
   },
 
   me() {
@@ -112,42 +133,46 @@ const views = {
     const rows = S.habits.filter(h => h.active).map(h => {
       let due = 0, ok = 0;
       const dots = dates.map(d => {
-        if (!h.days.includes(d.getDay())) return '<span class="dot" style="opacity:.25"></span>';
+        if (!h.days.includes(d.getDay())) return '<span class="dot x"></span>';
         due++; const c = count(h.id, iso(d)); if (c >= h.times) ok++;
         return `<span class="dot ${c >= h.times ? 'f' : c > 0 ? 'p' : ''}"></span>`;
       });
-      return `<div class="grid7"><span>${esc(h.title)}</span>${dots.join('')}</div><div class="muted small" style="margin-bottom:8px">${ok} من ${due} هذا الأسبوع</div>`;
+      return `<div class="week"><div><div class="t" style="font-weight:600">${esc(h.title)}</div><div class="muted small">${ok} من ${due}</div></div>${dots.join('')}</div>`;
     }).join('');
+    const th = document.documentElement.dataset.theme;
     return `<h1>أثري</h1>
       <h2>مراجعة الأسبوع</h2>
-      <div class="card">${rows || '<span class="muted">أضف عادات لتظهر مراجعتك الأسبوعية هنا.</span>'}
-        <p class="muted small">الدائرة الخضراء: اكتملت · الذهبية: خطوة جزئية · الرمادية: لم تُسجَّل. كل خطوة لها أثر.</p></div>
-      <h2>الإعدادات</h2>
-      <div class="card">
-        <label class="small muted">اسمك (اختياري)<input id="nameF" value="${esc(S.name)}" maxlength="40"></label>
-        <div class="row" style="margin-top:8px"><button class="${(document.documentElement.dataset.theme) === 'light' ? 'btn' : 'ghost'}" data-a="theme" data-t="light">فاتح</button>
-        <button class="${(document.documentElement.dataset.theme) === 'dark' ? 'btn' : 'ghost'}" data-a="theme" data-t="dark">داكن</button></div></div>
+      <div class="list">${rows || '<div class="empty">أضف عادات لتظهر مراجعتك الأسبوعية هنا.</div>'}</div>
+      <p class="muted small">أخضر: اكتملت. ذهبي: خطوة جزئية. رمادي: لم تُسجَّل. كل خطوة لها أثر.</p>
+      <h2>المظهر</h2>
+      <div class="seg"><button class="${th === 'light' ? 'btn' : 'ghost'}" data-a="theme" data-t="light">فاتح</button>
+        <button class="${th === 'dark' ? 'btn' : 'ghost'}" data-a="theme" data-t="dark">داكن</button></div>
+      <h2>اسمك</h2>
+      <input id="nameF" value="${esc(S.name)}" maxlength="40" placeholder="اختياري" aria-label="اسمك">
       <h2>بياناتك</h2>
-      <div class="card"><p class="muted small">بياناتك محفوظة على هذا الجهاز فقط ولا تُرسل لأي خادم. عند مسح بيانات المتصفح ستضيع، فاحتفظ بنسخة احتياطية.</p>
-        <button class="ghost" data-a="export">تصدير نسخة احتياطية</button>
+      <p class="muted small">بياناتك محفوظة على هذا الجهاز فقط ولا تُرسل لأي خادم. عند مسح بيانات المتصفح ستضيع، فاحتفظ بنسخة احتياطية.</p>
+      <div style="display:grid;gap:8px"><button class="ghost" data-a="export">تصدير نسخة احتياطية</button>
         <label class="ghost" style="cursor:pointer">استيراد نسخة<input id="importF" type="file" accept="application/json" hidden></label>
-        <button class="ghost" data-a="wipe">مسح كل البيانات</button></div>`;
+        <button class="txtbtn bad" data-a="wipe">مسح كل البيانات</button></div>`;
   }
 };
 
 const TABS = [['today', 'اليوم'], ['habits', 'العادات'], ['journey', 'رحلتي'], ['journal', 'السجل'], ['me', 'أثري']];
 let view = { name: 'today' };
+const links = (n, cls) => TABS.map(([k, l]) => `<a href="#/${k}" class="${k === n ? 'on' : ''}" ${k === n ? 'aria-current="page"' : ''}>${svgI(k)}${cls ? '<span>' + l + '</span>' : l}</a>`).join('');
+const frame = n => `<div class="shell">
+  <aside class="rail"><img src="logo.svg" alt="أثر">${links(n, true)}</aside>
+  <div><div class="top"><img src="logo.svg" alt=""><b>أثر</b></div><main>${views[n]()}</main></div>
+  <nav class="bar-nav" aria-label="التنقل">${links(n, true)}</nav></div>`;
 
 function render() {
   const n = (location.hash.replace(/^#\//, '') || 'today');
   if (n !== view.name) view = { name: views[n] ? n : 'today' };
-  $('#app').innerHTML = `<main>${views[view.name]()}</main>
-    <nav>${TABS.map(([k, l]) => `<a href="#/${k}" class="${k === view.name ? 'on' : ''}" ${k === view.name ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
+  $('#app').innerHTML = frame(view.name);
   window.scrollTo(0, 0);
 }
-function rerender() { // يحافظ على موضع التمرير ويعيد الرسم
-  const y = scrollY, n = view.name; $('#app').innerHTML = `<main>${views[n]()}</main>
-    <nav>${TABS.map(([k, l]) => `<a href="#/${k}" class="${k === n ? 'on' : ''}">${l}</a>`).join('')}</nav>`; scrollTo(0, y);
+function rerender() {
+  const y = scrollY; $('#app').innerHTML = frame(view.name); scrollTo(0, y);
 }
 
 // ───────── Events ─────────
@@ -174,7 +199,7 @@ document.addEventListener('click', e => {
 
 document.addEventListener('input', e => {
   const t = e.target;
-  if (t.dataset.a === 'progress') { const g = S.goals.find(x => x.id === t.dataset.id); g.progress = +t.value; save(); t.closest('label').firstChild.textContent = `التقدم: ${t.value}%`; }
+  if (t.dataset.a === 'progress') { const g = S.goals.find(x => x.id === t.dataset.id); g.progress = +t.value; save(); t.closest('.goal').querySelector('.tag').textContent = t.value + '%'; }
   else if (t.id === 'nameF') { S.name = t.value.trim(); save(); }
   else if (t.id === 'q') { view.q = t.value; const pos = t.selectionStart; rerender(); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); }
 });
