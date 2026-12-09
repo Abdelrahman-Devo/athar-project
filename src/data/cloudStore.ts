@@ -1,11 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { todayISO, type ISODate } from '../core/dates'
-import type { Goal, GoalInput, Habit, HabitInput, HabitLog, JournalEntry, JournalFilter, JournalKind, Profile, Store } from './types'
+import type { PrayerKey } from '../core/prayer'
+import type { Goal, GoalInput, Habit, HabitInput, HabitLog, JournalEntry, JournalFilter, JournalKind, PrayerLog, Profile, Store } from './types'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>
 
-const mapHabit = (r: Row): Habit => ({ id: r.id, title: r.title, days: r.days_of_week ?? [], timesPerDay: r.times_per_day, active: r.is_active, goalId: r.goal_id, createdAt: r.created_at })
+const mapHabit = (r: Row): Habit => ({ id: r.id, title: r.title, category: r.category ?? 'faith', days: r.days_of_week ?? [], timesPerDay: r.times_per_day, active: r.is_active, goalId: r.goal_id, createdAt: r.created_at })
 const mapGoal = (r: Row): Goal => ({ id: r.id, title: r.title, note: r.description ?? '', status: r.status, createdAt: r.created_at })
 const mapJournal = (r: Row): JournalEntry => ({ id: r.id, kind: r.kind, body: r.body, date: r.entry_date, createdAt: r.created_at })
 const mapProfile = (r: Row): Profile => ({ id: r.id, displayName: r.display_name ?? '', onboarded: !!r.onboarded, focus: r.focus ?? [], role: r.role })
@@ -31,7 +32,7 @@ export function createCloudStore(sb: SupabaseClient, userId: string): Store {
 
     async listHabits() { return (ok(await sb.from('habits').select('*').order('created_at')) as Row[]).map(mapHabit) },
     async saveHabit(h: HabitInput) {
-      const row = { user_id: userId, title: h.title, days_of_week: h.days, times_per_day: h.timesPerDay, is_active: h.active, goal_id: h.goalId }
+      const row = { user_id: userId, title: h.title, category: h.category, days_of_week: h.days, times_per_day: h.timesPerDay, is_active: h.active, goal_id: h.goalId }
       const q = h.id ? sb.from('habits').update(row).eq('id', h.id) : sb.from('habits').insert(row)
       return mapHabit(ok(await q.select().single()))
     },
@@ -43,6 +44,15 @@ export function createCloudStore(sb: SupabaseClient, userId: string): Store {
     async setLogCount(habitId, date, count) {
       if (count <= 0) { ok(await sb.from('habit_logs').delete().eq('habit_id', habitId).eq('log_date', date)); return }
       ok(await sb.from('habit_logs').upsert({ user_id: userId, habit_id: habitId, log_date: date, count }, { onConflict: 'habit_id,log_date' }))
+    },
+
+    async listPrayerLogs(from: ISODate, to: ISODate): Promise<PrayerLog[]> {
+      const rows = ok(await sb.from('prayer_logs').select('prayer,log_date').gte('log_date', from).lte('log_date', to)) as Row[]
+      return rows.map(r => ({ prayer: r.prayer as PrayerKey, date: r.log_date }))
+    },
+    async setPrayer(prayer: PrayerKey, date: ISODate, done: boolean) {
+      if (!done) { ok(await sb.from('prayer_logs').delete().eq('prayer', prayer).eq('log_date', date)); return }
+      ok(await sb.from('prayer_logs').upsert({ user_id: userId, prayer, log_date: date }, { onConflict: 'user_id,prayer,log_date' }))
     },
 
     async listGoals() { return (ok(await sb.from('goals').select('*').order('created_at', { ascending: false })) as Row[]).map(mapGoal) },
@@ -66,10 +76,10 @@ export function createCloudStore(sb: SupabaseClient, userId: string): Store {
     deleteJournal: id => del('reflections', id),
 
     async exportAll() {
-      const [habits, logs, goals, journal] = await Promise.all([
-        sb.from('habits').select('*'), sb.from('habit_logs').select('*'), sb.from('goals').select('*'), sb.from('reflections').select('*')
+      const [habits, logs, prayers, goals, journal] = await Promise.all([
+        sb.from('habits').select('*'), sb.from('habit_logs').select('*'), sb.from('prayer_logs').select('*'), sb.from('goals').select('*'), sb.from('reflections').select('*')
       ])
-      return { app: 'athar', version: 2, exportedAt: new Date().toISOString(), habits: ok(habits), logs: ok(logs), goals: ok(goals), journal: ok(journal) }
+      return { app: 'athar', version: 2, exportedAt: new Date().toISOString(), habits: ok(habits), logs: ok(logs), prayers: ok(prayers), goals: ok(goals), journal: ok(journal) }
     }
   }
 }

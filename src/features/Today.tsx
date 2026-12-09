@@ -4,7 +4,9 @@ import { addDays, DAY_SHORT, dayOfWeek, gregorianLabel, hijriLabel, lastDays, to
 import { countMap, countOf, isDue } from '../core/stats'
 import { Icon, cssVar, Empty } from '../ui/kit'
 import { Link } from '../core/router'
-import type { Habit } from '../data/types'
+import { CATEGORY_LABEL, type Habit, type HabitCategory } from '../data/types'
+import { PRAYERS, type PrayerKey } from '../core/prayer'
+import { PrayerCard } from './Prayers'
 
 const MSG = {
   none: ['يوم جديد، أثر جديد.', 'خطوة صغيرة الآن تكفي لتبدأ.', 'ابدأ بأيسر عادة عندك.'],
@@ -31,17 +33,24 @@ export default function Today() {
   const days = useMemo(() => lastDays(7, today), [today])
   const habits = useQuery(s => s.listHabits())
   const logs = useQuery(s => s.listLogs(days[0], today), [today])
+  const prayerLogs = useQuery(s => s.listPrayerLogs(days[0], today), [today])
   const profile = useQuery(s => s.getProfile())
+  const [pendingP, setPendingP] = useState<Partial<Record<PrayerKey, boolean>>>({})
   const [pending, setPending] = useState<Record<string, number>>({}) // تحديث فوري قبل رجوع الخادم
   const [err, setErr] = useState('')
 
   const cm = useMemo(() => countMap(logs.data ?? []), [logs.data])
   const count = (h: Habit): number => pending[h.id] ?? countOf(cm, h.id, today)
   const due = (habits.data ?? []).filter(h => isDue(h, today))
-  const done = due.filter(h => count(h) >= h.timesPerDay).length
-  const pct = due.length ? Math.round(done / due.length * 100) : 0
+  const habitsDone = due.filter(h => count(h) >= h.timesPerDay).length
+  const prayersDone = PRAYERS.filter(p => pendingP[p.key] ?? (prayerLogs.data ?? []).some(l => l.prayer === p.key && l.date === today)).length
+  const total = due.length + PRAYERS.length // الصلوات الخمس أساس كل يوم
+  const done = habitsDone + prayersDone
+  const pct = Math.round(done / total * 100)
 
-  const recent = (logs.data ?? []).some(l => l.date >= addDays(today, -2))
+  const recent = (logs.data ?? []).some(l => l.date >= addDays(today, -2)) || (prayerLogs.data ?? []).some(l => l.date >= addDays(today, -2))
+  // رسالة «ابدأ من جديد» لمن مضى على عاداته أكثر من ثلاثة أيام دون تسجيل، لا لمن بدأ للتو
+  const established = (habits.data ?? []).some(h => Date.now() - Date.parse(h.createdAt) > 3 * 86400000)
   const hour = new Date().getHours()
   const hello = hour < 12 ? 'صباح الخير' : hour < 18 ? 'نهارك سعيد' : 'مساء الخير'
   const name = profile.data?.displayName
@@ -55,7 +64,14 @@ export default function Today() {
     finally { setPending(p => { const n = { ...p }; delete n[h.id]; return n }) }
   }
 
-  const msg = !due.length ? 'ابدأ بعادة صغيرة تناسبك.' : pick(done === due.length ? MSG.all : done ? MSG.part : MSG.none)
+  async function togglePrayer(k: PrayerKey, value: boolean) {
+    setPendingP(p => ({ ...p, [k]: value })); setErr('')
+    try { await store.setPrayer(k, today, value); bump() }
+    catch (e) { setErr(e instanceof Error ? e.message : 'تعذر الحفظ') }
+    finally { setPendingP(p => { const n = { ...p }; delete n[k]; return n }) }
+  }
+
+  const msg = pick(done === total ? MSG.all : done ? MSG.part : MSG.none)
   return (
     <>
       <section className="sky" style={cssVar('--p', pct / 100)}>
@@ -64,39 +80,50 @@ export default function Today() {
           <p className="date">{hijriLabel()} · {gregorianLabel()}</p>
           <h1>{hello}{name ? ` يا ${name}` : ''}</h1>
           <p className="msg">{msg}</p>
-          {due.length > 0 && <p className="big"><b>{done}</b><span> من {due.length}</span></p>}
+          <p className="big"><b>{done}</b><span> من {total}</span></p>
         </div>
       </section>
 
-      {!recent && (habits.data?.length ?? 0) > 0 && <p className="note">تقدر تبدأ من جديد، وخطوة صغيرة النهارده أفضل من انتظار الوقت المثالي.</p>}
+      {!recent && established && <p className="note">تقدر تبدأ من جديد، وخطوة صغيرة النهارده أفضل من انتظار الوقت المثالي.</p>}
+
+      <PrayerCard date={today} logs={prayerLogs.data ?? []} pending={pendingP} onToggle={(k, v) => void togglePrayer(k, v)} />
 
       <h2 className="sec">أسبوعك</h2>
       <div className="week-strip" aria-label="نشاط آخر سبعة أيام">
         {days.map(d => {
-          const any = (logs.data ?? []).some(l => l.date === d && l.count > 0) || (d === today && done > 0)
+          const any = (logs.data ?? []).some(l => l.date === d && l.count > 0) || (prayerLogs.data ?? []).some(l => l.date === d) || (d === today && done > 0)
           return <div key={d} className={d === today ? 'now' : ''}><i className={any ? 'f' : ''}>{any && <Icon name="check" size={16} />}</i><span>{DAY_SHORT[dayOfWeek(d)]}</span></div>
         })}
       </div>
 
-      <h2 className="sec">عادات اليوم</h2>
       {err && <p className="msg-err" role="alert">{err}</p>}
       {habits.loading ? <p className="muted">…</p> : due.length === 0 ? (
-        <Empty title="لا توجد عادات لهذا اليوم"><Link to="/habits" className="link">أضف عادة صغيرة</Link></Empty>
-      ) : (
-        <ul className="cards">
-          {due.map(h => {
-            const c = count(h), full = c >= h.timesPerDay
-            return (
-              <li key={h.id} className={`row ${full ? 'done' : ''}`}>
-                <button className={`check ${full ? 'on' : ''}`} onClick={() => void tap(h)} aria-label={`${h.title}: ${c} من ${h.timesPerDay}`}>
-                  {full ? <Icon name="check" size={24} /> : h.timesPerDay > 1 ? <span>{c}/{h.timesPerDay}</span> : null}
-                </button>
-                <div className="grow"><b>{h.title}</b>{h.timesPerDay > 1 && <small>{c} من {h.timesPerDay}</small>}</div>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+        <>
+          <h2 className="sec">عادات اليوم</h2>
+          <Empty title="لا توجد عادات أخرى لهذا اليوم"><Link to="/habits" className="link">أضف عادة صغيرة</Link></Empty>
+        </>
+      ) : (['faith', 'life'] as HabitCategory[]).map(cat => {
+        const items = due.filter(h => h.category === cat)
+        if (!items.length) return null
+        return (
+          <div key={cat}>
+            <h2 className="sec">{CATEGORY_LABEL[cat]}</h2>
+            <ul className="cards">
+              {items.map(h => {
+                const c = count(h), full = c >= h.timesPerDay
+                return (
+                  <li key={h.id} className={`row ${full ? 'done' : ''}`}>
+                    <button className={`check ${full ? 'on' : ''}`} onClick={() => void tap(h)} aria-label={`${h.title}: ${c} من ${h.timesPerDay}`}>
+                      {full ? <Icon name="check" size={24} /> : h.timesPerDay > 1 ? <span>{c}/{h.timesPerDay}</span> : null}
+                    </button>
+                    <div className="grow"><b>{h.title}</b>{h.timesPerDay > 1 && <small>{c} من {h.timesPerDay}</small>}</div>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )
+      })}
       <Link to="/journal" className="btn ghost block gap">دوّن إنجازًا أو تأملًا</Link>
     </>
   )

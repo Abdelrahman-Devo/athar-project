@@ -81,6 +81,24 @@ create table if not exists public.habit_logs (
   created_at timestamptz not null default now(),
   unique (habit_id, log_date)
 );
+alter table public.habits add column if not exists category text not null default 'faith';
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'habits_category_check') then
+    alter table public.habits add constraint habits_category_check check (category in ('faith','life'));
+  end if;
+end $$;
+
+-- الصلوات الخمس: صف واحد لكل صلاة أُدّيت في يوم
+create table if not exists public.prayer_logs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  prayer text not null check (prayer in ('fajr','dhuhr','asr','maghrib','isha')),
+  log_date date not null,
+  created_at timestamptz not null default now(),
+  unique (user_id, prayer, log_date)
+);
+create index if not exists prayer_logs_user_date on public.prayer_logs (user_id, log_date);
+
 create table if not exists public.daily_plans (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
@@ -146,7 +164,7 @@ create index if not exists reflections_user_date on public.reflections (user_id,
 
 -- ───────── Row Level Security ─────────
 do $$ declare t text; begin
-  foreach t in array array['profiles','goals','habits','habit_logs','daily_plans','reflections','reminders','categories','content','seasons','season_plans','user_favorites'] loop
+  foreach t in array array['profiles','goals','habits','habit_logs','prayer_logs','daily_plans','reflections','reminders','categories','content','seasons','season_plans','user_favorites'] loop
     execute format('alter table public.%I enable row level security', t);
   end loop;
 end $$;
@@ -160,7 +178,7 @@ create policy profiles_update_admin on public.profiles for update using (public.
 
 -- بيانات العبادات الشخصية: للمالك فقط. الإدارة لا تصل إليها.
 do $$ declare t text; begin
-  foreach t in array array['goals','habits','habit_logs','daily_plans','reflections','reminders','user_favorites'] loop
+  foreach t in array array['goals','habits','habit_logs','prayer_logs','daily_plans','reflections','reminders','user_favorites'] loop
     execute format('drop policy if exists %I on public.%I', t || '_owner_all', t);
     execute format('create policy %I on public.%I for all using (user_id = auth.uid()) with check (user_id = auth.uid())', t || '_owner_all', t);
   end loop;

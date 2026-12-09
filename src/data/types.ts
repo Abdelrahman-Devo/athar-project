@@ -1,8 +1,12 @@
 import type { ISODate } from '../core/dates'
+import type { PrayerKey } from '../core/prayer'
 
 export interface Profile { id: string; displayName: string; onboarded: boolean; focus: string[]; role: 'user' | 'admin' }
-export interface Habit { id: string; title: string; days: number[]; timesPerDay: number; active: boolean; goalId: string | null; createdAt: string }
+export type HabitCategory = 'faith' | 'life'
+export const CATEGORY_LABEL: Record<HabitCategory, string> = { faith: 'عادات إيمانية', life: 'عادات الحياة' }
+export interface Habit { id: string; title: string; category: HabitCategory; days: number[]; timesPerDay: number; active: boolean; goalId: string | null; createdAt: string }
 export type HabitInput = Omit<Habit, 'id' | 'createdAt'> & { id?: string }
+export interface PrayerLog { prayer: PrayerKey; date: ISODate }
 export interface HabitLog { habitId: string; date: ISODate; count: number }
 export type GoalStatus = 'active' | 'paused' | 'done'
 export interface Goal { id: string; title: string; note: string; status: GoalStatus; createdAt: string }
@@ -25,6 +29,8 @@ export interface Store {
   deleteHabit(id: string): Promise<void>
   listLogs(from: ISODate, to: ISODate): Promise<HabitLog[]>
   setLogCount(habitId: string, date: ISODate, count: number): Promise<void>
+  listPrayerLogs(from: ISODate, to: ISODate): Promise<PrayerLog[]>
+  setPrayer(prayer: PrayerKey, date: ISODate, done: boolean): Promise<void>
   listGoals(): Promise<Goal[]>
   saveGoal(g: GoalInput): Promise<Goal>
   deleteGoal(id: string): Promise<void>

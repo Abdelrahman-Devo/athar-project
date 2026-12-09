@@ -4,6 +4,7 @@ import { DAY_SHORT, dayOfWeek, lastDays, todayISO } from '../core/dates'
 import { rate, weekStats } from '../core/stats'
 import { Chips, Empty, Field, Icon, Sheet } from '../ui/kit'
 import type { Goal, GoalInput, GoalStatus } from '../data/types'
+import { PRAYERS } from '../core/prayer'
 
 const STATUS: Record<GoalStatus, string> = { active: 'نشط', paused: 'متوقف', done: 'مكتمل' }
 
@@ -13,10 +14,12 @@ export default function Goals() {
   const habits = useQuery(s => s.listHabits())
   const goals = useQuery(s => s.listGoals())
   const logs = useQuery(s => s.listLogs(days[0], days[6]))
+  const prayerLogs = useQuery(s => s.listPrayerLogs(days[0], days[6]))
   const [edit, setEdit] = useState<GoalInput | null>(null)
 
   const weeks = useMemo(() => weekStats(habits.data ?? [], logs.data ?? [], days), [habits.data, logs.data, days])
-  const overall = rate(weeks)
+  const prayerDone = (prayerLogs.data ?? []).length
+  const overall = rate([...weeks, { due: 35, done: prayerDone }])
 
   return (
     <>
@@ -25,9 +28,20 @@ export default function Goals() {
 
       <section className="review">
         <h2 className="sec first">مراجعة الأسبوع</h2>
-        {weeks.length === 0 ? <Empty title="أضف عادات لتظهر مراجعتك هنا" /> : (
+        <p className="review-rate"><b>{overall}%</b><span>من صلواتك وعاداتك هذا الأسبوع</span></p>
+        <ul className="cards tight">
+          {PRAYERS.map(p => {
+            const cells = days.map(d => (prayerLogs.data ?? []).some(l => l.prayer === p.key && l.date === d))
+            return (
+              <li key={p.key} className="week-row">
+                <div className="grow"><b>{p.label}</b><small>{cells.filter(Boolean).length} من 7</small></div>
+                <div className="dots" aria-hidden="true">{cells.map((c, i) => <i key={i} className={c ? 'full' : 'miss'} title={DAY_SHORT[dayOfWeek(days[i])]} />)}</div>
+              </li>
+            )
+          })}
+        </ul>
+        {weeks.length === 0 ? null : (
           <>
-            <p className="review-rate"><b>{overall}%</b><span>من خطواتك المخطط لها هذا الأسبوع</span></p>
             <ul className="cards tight">
               {weeks.map(w => (
                 <li key={w.habit.id} className="week-row">

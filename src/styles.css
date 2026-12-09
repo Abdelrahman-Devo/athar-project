@@ -150,3 +150,15 @@ textarea { width: 100%; padding: 12px 14px; border: 1.5px solid var(--line); bor
   .sheet-back { align-items: center; } .sheet { border-radius: 26px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* الصلوات */
+.prayers { margin-top: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: 14px 12px 12px; }
+.prayers-head { display: flex; align-items: center; justify-content: space-between; padding-inline: 4px; }
+.next-line { padding: 4px 4px 10px; font-size: .92rem; } .next-line b { color: var(--ink); }
+.prayer-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.prayer { display: grid; justify-items: center; gap: 2px; padding: 10px 2px 8px; border: 1.5px solid var(--line); border-radius: 18px; background: transparent; }
+.prayer .pn { font-weight: 700; font-size: .92rem; } .prayer .pt { font-size: .76rem; color: var(--muted); }
+.prayer i { margin-top: 6px; width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--dawn); display: grid; place-items: center; font-style: normal; }
+.prayer.on { background: var(--dawn-soft); border-color: transparent; } .prayer.on i { background: var(--dawn); color: #1A1205; }
+.prayer.next { border-color: var(--dawn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dawn) 25%, transparent); }
+@media (max-width: 360px) { .prayer .pt { font-size: .68rem; } }

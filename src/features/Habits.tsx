@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { useData, useQuery } from '../data/DataContext'
 import { DAY_NAMES } from '../core/dates'
 import { Chips, Empty, Field, Icon, Sheet } from '../ui/kit'
-import type { Habit, HabitInput } from '../data/types'
+import { CATEGORY_LABEL, type Habit, type HabitCategory, type HabitInput } from '../data/types'
 
 const ALL = [0, 1, 2, 3, 4, 5, 6]
-const blank = (): HabitInput => ({ title: '', days: ALL, timesPerDay: 1, active: true, goalId: null })
+export const FAITH_IDEAS = ['ورد القرآن اليومي', 'أذكار الصباح', 'أذكار المساء', 'ركعتا الضحى', 'قيام الليل', 'الاستغفار', 'صدقة صغيرة', 'قراءة أو سماع درس علم']
+export const LIFE_IDEAS = ['شرب الماء', 'المشي أو الرياضة', 'النوم مبكرًا', 'القراءة', 'تعلّم شيء جديد', 'ترتيب المكان', 'التواصل مع الأهل', 'وقت بدون شاشة']
+const blank = (): HabitInput => ({ title: '', category: 'faith', days: ALL, timesPerDay: 1, active: true, goalId: null })
 const schedule = (h: Habit) => (h.days.length === 7 ? 'كل يوم' : h.days.map(d => DAY_NAMES[d]).join('، ')) + (h.timesPerDay > 1 ? ` · ${h.timesPerDay} مرات` : '')
 
 export default function Habits() {
@@ -21,17 +23,23 @@ export default function Habits() {
         <button className="btn primary" onClick={() => setEdit(blank())}><Icon name="plus" size={18} /> عادة</button></header>
       <p className="sub">اختر ما يناسبك فقط، فليست كل العادات يومية.</p>
       {habits.error && <p className="msg-err" role="alert">{habits.error}</p>}
-      {!habits.loading && !habits.data?.length ? <Empty title="لا توجد عادات بعد">ابدأ بعادة واحدة صغيرة تستطيع الالتزام بها.</Empty> : (
-        <ul className="cards">
-          {habits.data?.map(h => (
-            <li key={h.id}><button className={`row tap ${h.active ? '' : 'off'}`} onClick={() => setEdit(h)}>
-              <div className="grow"><b>{h.title}</b><small>{schedule(h)}</small></div>
-              {goalName(h.goalId) && <span className="tag">{goalName(h.goalId)}</span>}
-              {!h.active && <span className="tag mute">متوقفة</span>}
-            </button></li>
-          ))}
-        </ul>
-      )}
+      <p className="muted small">الصلوات الخمس موجودة دائمًا في شاشة «اليوم»، وهنا عاداتك الإضافية.</p>
+      {!habits.loading && !habits.data?.length ? <Empty title="لا توجد عادات بعد">ابدأ بعادة واحدة صغيرة تستطيع الالتزام بها.</Empty> : (['faith', 'life'] as HabitCategory[]).map(cat => {
+        const items = habits.data?.filter(h => h.category === cat) ?? []
+        if (!items.length) return null
+        return (
+          <div key={cat}><h2 className="sec">{CATEGORY_LABEL[cat]}</h2>
+            <ul className="cards">
+              {items.map(h => (
+                <li key={h.id}><button className={`row tap ${h.active ? '' : 'off'}`} onClick={() => setEdit(h)}>
+                  <div className="grow"><b>{h.title}</b><small>{schedule(h)}</small></div>
+                  {goalName(h.goalId) && <span className="tag">{goalName(h.goalId)}</span>}
+                  {!h.active && <span className="tag mute">متوقفة</span>}
+                </button></li>
+              ))}
+            </ul></div>
+        )
+      })}
       {edit && <HabitSheet habit={edit} goals={goals.data ?? []} onClose={() => setEdit(null)}
         onSave={async h => { await store.saveHabit(h); bump(); setEdit(null) }}
         onDelete={edit.id ? async () => { await store.deleteHabit(edit.id!); bump(); setEdit(null) } : undefined} />}
@@ -52,7 +60,10 @@ function HabitSheet({ habit, goals, onClose, onSave, onDelete }: {
   return (
     <Sheet title={h.id ? 'تعديل العادة' : 'عادة جديدة'} onClose={onClose}>
       <form className="stack" onSubmit={e => { e.preventDefault(); if (valid) void run(() => onSave({ ...h, title: h.title.trim() })) }}>
+        <div className="field"><span>النوع</span>
+          <Chips<HabitCategory> label="النوع" value={h.category} onChange={v => setH({ ...h, category: v })} options={[{ value: 'faith', label: CATEGORY_LABEL.faith }, { value: 'life', label: CATEGORY_LABEL.life }]} /></div>
         <Field label="اسم العادة"><input value={h.title} onChange={e => setH({ ...h, title: e.target.value })} maxLength={80} required /></Field>
+        {!h.id && <div className="chips" aria-label="أفكار">{(h.category === 'faith' ? FAITH_IDEAS : LIFE_IDEAS).map(t => <button key={t} type="button" className="chip" onClick={() => setH({ ...h, title: t })}>{t}</button>)}</div>}
         <div className="field"><span>الأيام</span>
           <Chips multi label="الأيام" options={ALL.map(d => ({ value: d, label: DAY_NAMES[d] }))} value={h.days}
             onChange={d => setH({ ...h, days: h.days.includes(d) ? h.days.filter(x => x !== d) : [...h.days, d].sort() })} /></div>
