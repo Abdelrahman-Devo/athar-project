@@ -40,7 +40,7 @@ export default function Onboarding({ name }: { name: string }) {
       }
       for (const key of picked) {
         const [fid, title] = key.split('::')
-        await store.saveHabit({ title, category: fid === 'life' ? 'life' : 'faith', days: [0, 1, 2, 3, 4, 5, 6], timesPerDay: 1, active: true, goalId: goalIds.get(fid) ?? null })
+        await store.saveHabit({ title, category: fid === 'life' ? 'life' : 'faith', days: [0, 1, 2, 3, 4, 5, 6], timesPerDay: 1, unit: '', step: 1, anchor: null, active: true, goalId: goalIds.get(fid) ?? null })
       }
       await store.updateProfile({ displayName: who.trim(), focus, onboarded: true })
       bump(); navigate('/today')

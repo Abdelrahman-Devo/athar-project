@@ -7,6 +7,8 @@ import { Link } from '../core/router'
 import { CATEGORY_LABEL, type Habit, type HabitCategory } from '../data/types'
 import { PRAYERS, type PrayerKey } from '../core/prayer'
 import { PrayerCard } from './Prayers'
+import { occasionsOn } from '../core/hijri'
+import { anchorLabel, isNumeric } from './Habits'
 
 const MSG = {
   none: ['يوم جديد، أثر جديد.', 'خطوة صغيرة الآن تكفي لتبدأ.', 'ابدأ بأيسر عادة عندك.'],
@@ -57,7 +59,16 @@ export default function Today() {
 
   async function tap(h: Habit) {
     const c = count(h)
-    const next = c >= h.timesPerDay ? c - 1 : c + 1 // الضغط على المكتمل يتراجع خطوة
+    const st = h.step || 1
+    const next = c >= h.timesPerDay ? Math.max(0, c - st) : Math.min(h.timesPerDay, c + st) // الضغط على المكتمل يتراجع خطوة
+    setPending(p => ({ ...p, [h.id]: next })); setErr('')
+    try { await store.setLogCount(h.id, today, next); bump() }
+    catch (e) { setErr(e instanceof Error ? e.message : 'تعذر الحفظ') }
+    finally { setPending(p => { const n = { ...p }; delete n[h.id]; return n }) }
+  }
+
+  async function undo(h: Habit) {
+    const next = Math.max(0, count(h) - (h.step || 1))
     setPending(p => ({ ...p, [h.id]: next })); setErr('')
     try { await store.setLogCount(h.id, today, next); bump() }
     catch (e) { setErr(e instanceof Error ? e.message : 'تعذر الحفظ') }
@@ -86,6 +97,8 @@ export default function Today() {
 
       {!recent && established && <p className="note">تقدر تبدأ من جديد، وخطوة صغيرة النهارده أفضل من انتظار الوقت المثالي.</p>}
 
+      {occasionsOn(today).filter(o => o.key !== 'monthu').map(o => <p key={o.key} className="note"><b>{o.title}</b> — {o.note} <Link to="/more/occasions" className="link">المناسبات</Link></p>)}
+
       <PrayerCard date={today} logs={prayerLogs.data ?? []} pending={pendingP} onToggle={(k, v) => void togglePrayer(k, v)} />
 
       <h2 className="sec">أسبوعك</h2>
@@ -103,20 +116,25 @@ export default function Today() {
           <Empty title="لا توجد عادات أخرى لهذا اليوم"><Link to="/habits" className="link">أضف عادة صغيرة</Link></Empty>
         </>
       ) : (['faith', 'life'] as HabitCategory[]).map(cat => {
-        const items = due.filter(h => h.category === cat)
+        const rank = (h: Habit) => (h.anchor ? PRAYERS.findIndex(p => p.key === h.anchor) : 99)
+        const items = due.filter(h => h.category === cat).sort((a, b) => rank(a) - rank(b))
         if (!items.length) return null
         return (
           <div key={cat}>
             <h2 className="sec">{CATEGORY_LABEL[cat]}</h2>
             <ul className="cards">
               {items.map(h => {
-                const c = count(h), full = c >= h.timesPerDay
+                const c = count(h), full = c >= h.timesPerDay, num = isNumeric(h)
                 return (
                   <li key={h.id} className={`row ${full ? 'done' : ''}`}>
-                    <button className={`check ${full ? 'on' : ''}`} onClick={() => void tap(h)} aria-label={`${h.title}: ${c} من ${h.timesPerDay}`}>
-                      {full ? <Icon name="check" size={24} /> : h.timesPerDay > 1 ? <span>{c}/{h.timesPerDay}</span> : null}
+                    <button className={`check ${full ? 'on' : ''}`} onClick={() => void tap(h)} aria-label={`${h.title}: ${c} من ${h.timesPerDay}${h.unit ? ' ' + h.unit : ''}`}>
+                      {full ? <Icon name="check" size={24} /> : num ? <Icon name="plus" size={22} /> : h.timesPerDay > 1 ? <span>{c}/{h.timesPerDay}</span> : null}
                     </button>
-                    <div className="grow"><b>{h.title}</b>{h.timesPerDay > 1 && <small>{c} من {h.timesPerDay}</small>}</div>
+                    <div className="grow"><b>{h.title}</b>
+                      {(num || h.timesPerDay > 1) && <small>{c} من {h.timesPerDay}{num ? ` ${h.unit}` : ''}</small>}
+                      {num && <div className="bar" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.round(c / h.timesPerDay * 100))}%` }} /></div>}</div>
+                    {h.anchor && <span className="tag mute">{anchorLabel(h.anchor)}</span>}
+                    {num && c > 0 && <button className="icon-btn" aria-label={`تقليل ${h.title}`} onClick={() => void undo(h)}><Icon name="minus" size={18} /></button>}
                   </li>
                 )
               })}

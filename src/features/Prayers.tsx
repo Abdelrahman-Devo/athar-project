@@ -3,6 +3,7 @@ import { addDays, type ISODate } from '../core/dates'
 import { CITIES, dayMinutes, fmtIn, fmtTime, guessMethod, loadPlace, METHODS, nextPrayer, nowMinutesAt, PRAYERS, savePlace, type AsrSchool, type MethodId, type Place, type PrayerKey } from '../core/prayer'
 import type { PrayerLog } from '../data/types'
 import { Chips, Icon, Sheet } from '../ui/kit'
+import { useData, useQuery } from '../data/DataContext'
 
 // ───────── الموقع: مخزن صغير مشترك بين الشاشات (محفوظ على الجهاز فقط) ─────────
 let current: Place | null = loadPlace()
@@ -57,6 +58,31 @@ function PlaceSheet({ onClose }: { onClose: () => void }) {
   return <Sheet title="موقعك ومواقيت الصلاة" onClose={onClose}><div className="stack"><PlacePicker value={place} onChange={setPlace} /><button className="btn ghost block" onClick={onClose}>تم</button></div></Sheet>
 }
 
+/** السنن الراتبة المشهورة (قبل الفجر، وقبل الظهر وبعده، وبعد المغرب والعشاء). اختيارية ولا تدخل في حساب التقدم. */
+const SUNNAH: { key: PrayerKey; label: string }[] = [
+  { key: 'fajr', label: 'سنة الفجر' }, { key: 'dhuhr', label: 'سنة الظهر' }, { key: 'maghrib', label: 'سنة المغرب' }, { key: 'isha', label: 'سنة العشاء' }
+]
+function SunnahRow({ date }: { date: ISODate }) {
+  const { store, bump } = useData()
+  const logs = useQuery(s => s.listPrayerLogs(date, date, 'sunnah'), [date])
+  const [pend, setPend] = useState<Partial<Record<PrayerKey, boolean>>>({})
+  const on = (k: PrayerKey) => pend[k] ?? (logs.data ?? []).some(l => l.prayer === k)
+  async function toggle(k: PrayerKey) {
+    const v = !on(k)
+    setPend(p => ({ ...p, [k]: v }))
+    try { await store.setPrayer(k, date, v, 'sunnah'); bump() } catch { /* يرجع الزر لحالته */ }
+    finally { setPend(p => { const n = { ...p }; delete n[k]; return n }) }
+  }
+  const n = SUNNAH.filter(s => on(s.key)).length
+  return (
+    <details className="sunnah">
+      <summary>السنن الراتبة (اختيارية){n > 0 && <span className="tag">{n}</span>}</summary>
+      <div className="chips">{SUNNAH.map(s => <button key={s.key} type="button" className={`chip ${on(s.key) ? 'on' : ''}`} aria-pressed={on(s.key)} onClick={() => void toggle(s.key)}>{s.label}</button>)}</div>
+      <p className="muted small">للتفصيل في عدد الركعات وأوقاتها راجع أهل العلم. لا تُحتسب هنا في نسبة يومك.</p>
+    </details>
+  )
+}
+
 export function PrayerCard({ date, logs, pending, onToggle }: {
   date: ISODate; logs: PrayerLog[]; pending: Partial<Record<PrayerKey, boolean>>; onToggle: (k: PrayerKey, done: boolean) => void
 }) {
@@ -89,6 +115,7 @@ export function PrayerCard({ date, logs, pending, onToggle }: {
           )
         })}
       </div>
+      <SunnahRow date={date} />
       {sheet && <PlaceSheet onClose={() => setSheet(false)} />}
     </section>
   )

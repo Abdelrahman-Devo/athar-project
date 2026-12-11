@@ -16,6 +16,8 @@ export default function Goals() {
   const logs = useQuery(s => s.listLogs(days[0], days[6]))
   const prayerLogs = useQuery(s => s.listPrayerLogs(days[0], days[6]))
   const [edit, setEdit] = useState<GoalInput | null>(null)
+  const [note, setNote] = useState('')
+  const [saved, setSaved] = useState(false)
 
   const weeks = useMemo(() => weekStats(habits.data ?? [], logs.data ?? [], days), [habits.data, logs.data, days])
   const prayerDone = (prayerLogs.data ?? []).length
@@ -53,6 +55,11 @@ export default function Goals() {
             <p className="legend"><i className="full" /> اكتملت <i className="part" /> جزئية <i className="miss" /> لم تُسجَّل</p>
           </>
         )}
+        <form className="stack gap" onSubmit={e => { e.preventDefault(); if (note.trim()) void store.addJournal('reflection', `مراجعة الأسبوع: ${note.trim()}`).then(() => { setNote(''); setSaved(true); bump() }) }}>
+          <label className="field"><span>ما الذي أعانك هذا الأسبوع؟ وما الذي تريد تغييره؟</span><textarea rows={3} value={note} maxLength={600} onChange={e => { setNote(e.target.value); setSaved(false) }} /></label>
+          <button className="btn ghost" disabled={!note.trim()}>احفظ في سجل الأثر</button>
+          {saved && <p className="msg-ok" role="status">حُفظت مراجعتك في السجل.</p>}
+        </form>
       </section>
 
       <h2 className="sec">أهدافي</h2>

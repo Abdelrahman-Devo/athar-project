@@ -162,3 +162,21 @@ textarea { width: 100%; padding: 12px 14px; border: 1.5px solid var(--line); bor
 .prayer.on { background: var(--dawn-soft); border-color: transparent; } .prayer.on i { background: var(--dawn); color: #1A1205; }
 .prayer.next { border-color: var(--dawn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dawn) 25%, transparent); }
 @media (max-width: 360px) { .prayer .pt { font-size: .68rem; } }
+
+/* المزيد والشاشات الجديدة */
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.sunnah { margin-top: 10px; } .sunnah summary { cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.sunnah .chips { margin: 10px 0 6px; }
+.hub a.row { text-decoration: none; color: inherit; } .hub .row small { margin-top: 0; }
+.crumb { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); text-decoration: none; margin-bottom: 6px; } .crumb .icon { transform: scaleX(-1); }
+.counter { display: flex; align-items: center; gap: 10px; } .counter b { min-width: 2.2ch; text-align: center; font-size: 1.3rem; }
+.compass { position: relative; width: 240px; height: 240px; margin: 14px auto; border-radius: 50%; border: 2px solid var(--line); background: var(--surface); box-shadow: var(--shadow); }
+.compass .dial { position: absolute; inset: 0; transition: transform .25s linear; }
+.compass .dial i { position: absolute; top: 6px; left: 50%; width: 4px; height: 20px; margin-left: -2px; background: var(--muted); border-radius: 2px; }
+.compass .needle { position: absolute; inset: 0; transition: transform .25s linear; }
+.compass .needle::before { content: ''; position: absolute; top: 14px; left: 50%; margin-left: -9px; border: 9px solid transparent; border-bottom: 90px solid var(--dawn); border-top: 0; }
+.compass.ok { border-color: var(--dawn); }
+.big-num { font-size: 2.2rem; font-weight: 700; }
+.pillrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.occ { display: flex; gap: 10px; align-items: baseline; }
+.compass .north { position: absolute; top: 28px; left: 0; right: 0; text-align: center; font-weight: 700; color: var(--muted); font-size: .9rem; }

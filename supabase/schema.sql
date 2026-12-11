@@ -14,6 +14,7 @@ create table if not exists public.profiles (
 );
 alter table public.profiles add column if not exists onboarded boolean not null default false;
 alter table public.profiles add column if not exists focus text[] not null default '{}';
+alter table public.profiles add column if not exists prefs jsonb not null default '{}'::jsonb;
 
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -82,6 +83,12 @@ create table if not exists public.habit_logs (
   unique (habit_id, log_date)
 );
 alter table public.habits add column if not exists category text not null default 'faith';
+alter table public.habits add column if not exists unit text not null default '';
+alter table public.habits add column if not exists step int not null default 1 check (step between 1 and 10000);
+alter table public.habits add column if not exists anchor text check (anchor in ('fajr','dhuhr','asr','maghrib','isha'));
+-- العادات الرقمية (مثل 2000 مل ماء) تحتاج هدفًا أكبر من 50
+alter table public.habits drop constraint if exists habits_times_per_day_check;
+alter table public.habits add constraint habits_times_per_day_check check (times_per_day between 1 and 100000);
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'habits_category_check') then
     alter table public.habits add constraint habits_category_check check (category in ('faith','life'));
@@ -97,6 +104,10 @@ create table if not exists public.prayer_logs (
   created_at timestamptz not null default now(),
   unique (user_id, prayer, log_date)
 );
+-- kind: فرض أو سنة (السنن اختيارية ولا تدخل في حساب التقدّم)
+alter table public.prayer_logs add column if not exists kind text not null default 'fard' check (kind in ('fard','sunnah'));
+alter table public.prayer_logs drop constraint if exists prayer_logs_user_id_prayer_log_date_key;
+create unique index if not exists prayer_logs_unique_kind on public.prayer_logs (user_id, prayer, log_date, kind);
 create index if not exists prayer_logs_user_date on public.prayer_logs (user_id, log_date);
 
 create table if not exists public.daily_plans (
@@ -142,6 +153,7 @@ create table if not exists public.seasons (
   status text not null default 'draft' check (status in ('draft','published')),
   created_at timestamptz not null default now()
 );
+alter table public.seasons add column if not exists source text not null default '';
 create table if not exists public.season_plans (
   id uuid primary key default gen_random_uuid(),
   season_id uuid not null references public.seasons(id) on delete cascade,
@@ -150,6 +162,7 @@ create table if not exists public.season_plans (
   content_ids uuid[] not null default '{}',
   status text not null default 'draft' check (status in ('draft','published'))
 );
+alter table public.season_plans add column if not exists source text not null default '';
 create table if not exists public.user_favorites (
   user_id uuid not null references public.profiles(id) on delete cascade,
   content_id uuid not null references public.content(id) on delete cascade,

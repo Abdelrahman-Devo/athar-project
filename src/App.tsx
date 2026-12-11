@@ -7,16 +7,17 @@ import Today from './features/Today'
 import Habits from './features/Habits'
 import Goals from './features/Goals'
 import Journal from './features/Journal'
-import Account from './features/Account'
+import More from './features/More'
+import { ReminderRunner } from './features/Reminders'
 
 const TABS = [
   { path: '/today', label: 'اليوم', icon: 'today' },
   { path: '/habits', label: 'العادات', icon: 'habits' },
   { path: '/goals', label: 'رحلتي', icon: 'goals' },
   { path: '/journal', label: 'السجل', icon: 'journal' },
-  { path: '/account', label: 'حسابي', icon: 'account' }
+  { path: '/more', label: 'المزيد', icon: 'more' }
 ]
-const SCREENS: Record<string, ComponentType> = { '/today': Today, '/habits': Habits, '/goals': Goals, '/journal': Journal, '/account': Account }
+const SCREENS: Record<string, ComponentType> = { '/today': Today, '/habits': Habits, '/goals': Goals, '/journal': Journal, '/more': More }
 
 export default function App() {
   const store = useStore()
@@ -27,9 +28,11 @@ export default function App() {
   if (profile.error || !profile.data) return <div className="center-screen"><p className="msg-err" role="alert">{profile.error ?? 'تعذر تحميل حسابك'}</p></div>
   if (!profile.data.onboarded) return <Onboarding name={profile.data.displayName} />
 
-  const Screen = SCREENS[path] ?? Today
+  const root = '/' + (path.split('/')[1] ?? '')
+  const key = root === '/account' ? '/more' : root
+  const Screen = SCREENS[key] ?? Today
   const nav = (cls: string) => TABS.map(t => (
-    <Link key={t.path} to={t.path} className={`${cls} ${path === t.path ? 'on' : ''}`} aria-current={path === t.path ? 'page' : undefined}><Icon name={t.icon} /><span>{t.label}</span></Link>
+    <Link key={t.path} to={t.path} className={`${cls} ${key === t.path ? 'on' : ''}`} aria-current={key === t.path ? 'page' : undefined}><Icon name={t.icon} /><span>{t.label}</span></Link>
   ))
   return (
     <div className="shell">
@@ -37,6 +40,7 @@ export default function App() {
       <div className="col">
         <div className="topbar"><Logo size={30} /><b>أثر</b>{store.mode === 'local' && <span className="tag mute">وضع محلي</span>}</div>
         <main className="page"><Screen /></main>
+        <ReminderRunner />
       </div>
       <nav className="tabbar" aria-label="التنقل">{nav('tab')}</nav>
     </div>

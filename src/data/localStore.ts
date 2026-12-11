@@ -1,15 +1,15 @@
 import { todayISO, type ISODate } from '../core/dates'
 import type { PrayerKey } from '../core/prayer'
-import type { Goal, GoalInput, Habit, HabitInput, HabitLog, JournalEntry, JournalFilter, JournalKind, PrayerLog, Profile, Store } from './types'
+import { mergePrefs, type Backup, type Goal, type GoalInput, type Habit, type HabitInput, type HabitLog, type JournalEntry, type JournalFilter, type JournalKind, type PrayerKind, type PrayerLog, type Prefs, type Profile, type Store } from './types'
 
 const KEY = 'athar:v2'
 const OLD_KEY = 'athar-v1' // بيانات النسخة الثابتة القديمة على نفس النطاق
 
 interface Doc {
-  profile: Pick<Profile, 'displayName' | 'onboarded' | 'focus'>
+  profile: Pick<Profile, 'displayName' | 'onboarded' | 'focus'> & { prefs?: Prefs }
   habits: Habit[]
   logs: Record<string, number> // `${habitId}|${date}` → count
-  prayers: string[] // `${prayer}|${date}` لكل صلاة أُدّيت
+  prayers: string[] // `${prayer}|${date}` فرض، و`${prayer}|${date}|sunnah` للسنة
   goals: Goal[]
   journal: JournalEntry[]
 }
@@ -21,7 +21,7 @@ function migrateOld(raw: string): Doc | null {
     const o = JSON.parse(raw)
     const d = blank(), now = new Date().toISOString()
     d.profile.displayName = typeof o.name === 'string' ? o.name : ''
-    for (const h of o.habits ?? []) d.habits.push({ id: String(h.id), title: String(h.title), category: 'faith', days: h.days ?? [0, 1, 2, 3, 4, 5, 6], timesPerDay: h.times ?? 1, active: h.active !== false, goalId: null, createdAt: now })
+    for (const h of o.habits ?? []) d.habits.push({ id: String(h.id), title: String(h.title), category: 'faith', days: h.days ?? [0, 1, 2, 3, 4, 5, 6], timesPerDay: h.times ?? 1, unit: '', step: 1, anchor: null, active: h.active !== false, goalId: null, createdAt: now })
     for (const [date, m] of Object.entries<Record<string, number>>(o.logs ?? {})) for (const [hid, c] of Object.entries(m)) d.logs[`${hid}|${date}`] = c
     for (const g of o.goals ?? []) d.goals.push({ id: String(g.id), title: String(g.title), note: g.desc ?? '', status: g.status ?? 'active', createdAt: now })
     for (const j of o.journal ?? []) d.journal.push({ id: String(j.id), kind: j.kind, body: String(j.body), date: j.date ?? todayISO(), createdAt: now })
@@ -36,14 +36,14 @@ export function createLocalStore(): Store {
     if (mem) return mem
     try {
       const s = localStorage.getItem(KEY)
-      if (s) { const d: Doc = { ...blank(), ...JSON.parse(s) }; d.habits.forEach(h => { h.category ??= 'faith' }); return (mem = d) }
+      if (s) { const d: Doc = { ...blank(), ...JSON.parse(s) }; d.habits.forEach(h => { h.category ??= 'faith'; h.unit ??= ''; h.step ??= 1; h.anchor ??= null }); return (mem = d) }
       const old = localStorage.getItem(OLD_KEY)
       if (old) { const m = migrateOld(old); if (m) return (mem = m) }
     } catch { /* التخزين غير متاح */ }
     return (mem = blank())
   }
   const save = (): void => { try { localStorage.setItem(KEY, JSON.stringify(mem)) } catch { /* يبقى في الذاكرة */ } }
-  const profile = (): Profile => ({ id: 'local', role: 'user', ...load().profile })
+  const profile = (): Profile => { const p = load().profile; return { id: 'local', role: 'user', ...p, prefs: mergePrefs(p.prefs) } }
 
   return {
     mode: 'local',
@@ -74,11 +74,12 @@ export function createLocalStore(): Store {
       save()
     },
 
-    async listPrayerLogs(from: ISODate, to: ISODate): Promise<PrayerLog[]> {
-      return load().prayers.map(k => { const [prayer, date] = k.split('|'); return { prayer: prayer as PrayerKey, date } }).filter(l => l.date >= from && l.date <= to)
+    async listPrayerLogs(from: ISODate, to: ISODate, kind: PrayerKind = 'fard'): Promise<PrayerLog[]> {
+      return load().prayers.map(k => { const [prayer, date, kd] = k.split('|'); return { prayer: prayer as PrayerKey, date, kind: (kd === 'sunnah' ? 'sunnah' : 'fard') as PrayerKind } })
+        .filter(l => l.kind === kind && l.date >= from && l.date <= to)
     },
-    async setPrayer(prayer: PrayerKey, date: ISODate, done: boolean) {
-      const d = load(), k = `${prayer}|${date}`, has = d.prayers.includes(k)
+    async setPrayer(prayer: PrayerKey, date: ISODate, done: boolean, kind: PrayerKind = 'fard') {
+      const d = load(), k = kind === 'sunnah' ? `${prayer}|${date}|sunnah` : `${prayer}|${date}`, has = d.prayers.includes(k)
       if (done && !has) d.prayers.push(k); else if (!done && has) d.prayers = d.prayers.filter(x => x !== k)
       save()
     },
@@ -109,7 +110,14 @@ export function createLocalStore(): Store {
     },
     async deleteJournal(id) { const d = load(); d.journal = d.journal.filter(j => j.id !== id); save() },
 
-    async exportAll() { return { app: 'athar', version: 2, exportedAt: new Date().toISOString(), ...load() } },
+    async exportAll(): Promise<Backup> {
+      const d = load()
+      const logs = Object.entries(d.logs).map(([k, count]) => { const [habitId, date] = k.split('|'); return { habitId, date, count } })
+      const prayers = d.prayers.map(k => { const [prayer, date, kd] = k.split('|'); return { prayer: prayer as PrayerKey, date, kind: (kd === 'sunnah' ? 'sunnah' : 'fard') as PrayerKind } })
+      return { app: 'athar', version: 3, exportedAt: new Date().toISOString(), habits: d.habits, logs, prayers, goals: d.goals, journal: d.journal, prefs: mergePrefs(d.profile.prefs) }
+    },
+    async listSeasons() { return [] },
+    async listSeasonPlans() { return [] },
     async wipe() { mem = blank(); save() }
   }
 }
